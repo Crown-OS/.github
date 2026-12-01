@@ -4,6 +4,7 @@
 
 CrownOS is an **Agentic Linux desktop OS** written in Rust with advanced _computer use_ capabilities. We are redesigning everything above the kernel like compositor, shell, bar, dock, notifications, settings and a multi device bridge for the agentic era tuned for automation, customization and polished user experience out of the box unlike any other linux distros. 
 
+Contribute to CrownOS by fixing these [issues](https://github.com/search?q=org%3ACrown-OS+is%3Aissue&type=issues)
 
 ## Dependency Graph
 
