@@ -1,7 +1,5 @@
-# Reusable CD that turns a v* tag into an Arch package on a published GitHub
-# Release. Crown-OS/crownos-iso downloads the latest release of every component
-# and bakes the packages into the ISO, so the release must not be a draft:
-# `gh release download` never sees drafts.
+# Build an Arch package on a v* tag and attach it to a published GitHub release.
+# crownos-iso takes its component tags and checksums from components.toml.
 #
 # Every binary target in the workspace is built, with the features it requires,
 # and packaged into /usr/bin. Runtime
@@ -11,9 +9,8 @@
 # Path dependencies outside the repository (`../crownos-config`, `../vendor`)
 # are cloned flat from Crown-OS by the prepare-workspace action.
 #
-# Once the package is published, Crown-OS/crownos-iso is asked to rebuild and
-# install-test the ISO, if the caller passes CROWNOS_ISO_DISPATCH_TOKEN (a token
-# that may create repository dispatches there), e.g. with `secrets: inherit`.
+# If the caller passes CROWNOS_ISO_DISPATCH_TOKEN, crownos-iso can open a pull
+# request to pin the package. The token needs access to send that dispatch.
 
 name: Arch package
 
@@ -118,7 +115,7 @@ jobs:
           gh release upload "$GITHUB_REF_NAME" pkgbuild/*.pkg.tar.zst --repo "$GITHUB_REPOSITORY" --clobber
 
   notify-iso:
-    name: rebuild the ISO
+    name: request an ISO package pin
     needs: package
     runs-on: ubuntu-latest
     steps:
@@ -126,8 +123,10 @@ jobs:
           GH_TOKEN: ${{ secrets.CROWNOS_ISO_DISPATCH_TOKEN }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            echo "::notice::CROWNOS_ISO_DISPATCH_TOKEN is not set; crownos-iso picks this release up on its next build."
+            echo "::notice::CROWNOS_ISO_DISPATCH_TOKEN is not set; pin this release in crownos-iso/components.toml."
             exit 0
           fi
           gh api repos/Crown-OS/crownos-iso/dispatches \
-            -f event_type=component-updated -f "client_payload[repository]=$GITHUB_REPOSITORY"
+            -f event_type=component-updated \
+            -f "client_payload[repo]=$GITHUB_REPOSITORY" \
+            -f "client_payload[tag]=$GITHUB_REF_NAME"
