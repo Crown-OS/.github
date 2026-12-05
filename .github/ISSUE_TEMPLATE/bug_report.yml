@@ -5,21 +5,18 @@ body:
   - type: markdown
     attributes:
       value: |
-        Before filing, please check
+        Before filing, check
         [open issues](https://github.com/search?q=org%3ACrown-OS+is%3Aissue+is%3Aopen&type=issues).
-        Several components have documented gaps — blur not rendering, the dock
-        not launching applications, five config sections having no reader — and
-        those are known rather than bugs.
 
         **Do not report security issues here.** See
         [SECURITY.md](https://github.com/Crown-OS/.github/blob/main/SECURITY.md).
 
   - type: input
-    id: commit
+    id: version
     attributes:
-      label: Commit hash
-      description: Output of `git rev-parse --short HEAD` in the affected repository.
-      placeholder: 6f3189a
+      label: CrownOS or component version
+      description: Give the CrownOS release or ISO filename. For a source build, give the affected repository and commit hash.
+      placeholder: CrownOS 0.5.0
     validations:
       required: true
 
@@ -42,54 +39,34 @@ body:
     id: reproduce
     attributes:
       label: Steps to reproduce
-      description: Minimal steps. Include the exact commands you ran.
-      placeholder: |
-        1. cd crownbar
-        2. cargo run
-        3. …
+      description: List the steps from a fresh login or boot if possible. Include any commands you ran.
     validations:
       required: true
 
   - type: input
-    id: compositor
+    id: environment
     attributes:
-      label: Compositor
-      description: >
-        Which compositor were you running under? This matters a lot — the same
-        symptom under crownpositor and under Sway is usually a different bug.
-      placeholder: crownpositor (CROWN_BACKEND=winit) / Hyprland 0.45 / Sway 1.9
-    validations:
-      required: true
+      label: Environment
+      description: If relevant, say whether this happened on an installed system, in a live ISO, in a VM or under another compositor.
+      placeholder: Installed CrownOS system, Crownpositor
 
   - type: textarea
     id: system
     attributes:
       label: System information
-      description: >
-        Distribution and kernel, GPU and driver, `rustc --version`, and any
-        relevant package versions (wayland, mesa, vulkan-icd-loader, libinput).
-      placeholder: |
-        Arch Linux, kernel 6.12.4
-        GPU: AMD RX 6700 XT, mesa 24.3.1
-        rustc 1.88.0
+      description: Include relevant hardware, kernel, graphics driver and package versions. For build issues, include the toolchain version.
       render: text
-    validations:
-      required: true
 
   - type: textarea
     id: logs
     attributes:
       label: Logs
-      description: >
-        Run with `RUST_LOG=debug` and paste the relevant output.
-        Note that crowndock does not initialise its logger, so it produces none.
+      description: Include relevant errors or journal output. Remove credentials and personal data.
       render: text
 
   - type: textarea
     id: config
     attributes:
       label: Relevant configuration
-      description: >
-        Contents of any `~/.config/crownos/*.ron` file involved. Redact anything
-        personal.
+      description: Include any relevant settings from `~/.config/crownos/`. Remove credentials and personal data.
       render: ron

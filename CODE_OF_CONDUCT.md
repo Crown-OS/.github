@@ -58,10 +58,9 @@ representative at an online or offline event.
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement by opening a
-private security advisory on the affected repository, or by contacting a
-maintainer listed in [CONTRIBUTING.md](https://github.com/Crown-OS/.github/blob/main/CONTRIBUTING.md) directly.
+Report abusive, harassing, or otherwise unacceptable behavior privately to a
+CrownOS maintainer through the community Discord linked on the
+[CrownOS website](https://crownos.org/).
 
 All complaints will be reviewed and investigated promptly and fairly.
 
