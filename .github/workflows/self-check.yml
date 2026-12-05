@@ -1,12 +1,3 @@
-# CI for this repository itself.
-#
-# Everything here is machinery that runs in seventeen other repos, so a mistake
-# in it is a mistake everywhere at once -- and until this existed, nothing
-# checked it. Three of the bugs this catches shipped precisely because the
-# scripts had no tests: dead [exceptions] entries that could never fire, a
-# `package =` rename the version checker could not see, and a docstring that
-# described enforcement the code did not do. Those scripts are gone now; what
-# remains is making sure every workflow and action parses and lints.
 name: Self-check
 
 on:
@@ -25,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Parse every workflow
+      - name: Parse workflows, actions and issue forms
         run: |
           python3 - <<'PY'
           import pathlib, sys, yaml

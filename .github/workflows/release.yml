@@ -1,22 +1,7 @@
-# Builds a release binary from a v* tag.
-#
-# No sibling checkout and no [patch.crates-io]: a released binary must be built
-# from published dependencies, or it cannot be reproduced from the tag. That
-# means a repo cannot be released until everything it depends on is already on
-# crates.io -- which is the ordering documented in
-# the release process, which is not written down yet -- nothing has shipped.
+# Build a Linux binary from a v* tag and attach a tarball and checksum to a
+# draft release. Use arch-package.yml for components that need sibling
+# checkouts and ship as Arch packages.
 name: Release
-
-# Reusable CD for CrownOS Rust binaries.
-#
-# Deliberately basic: push a `v*` tag, get a release-mode x86_64 binary
-# attached to a GitHub Release. No cross-compilation, no packaging, no
-# crates.io publish, no signing. Those are worth adding — this is the smallest
-# thing that turns a tag into something a person can download.
-#
-# Note the binary name is an input because several packages are not named after
-# their repository: crownlauncher builds `launcher`, crownpositor builds
-# `compositor`.
 
 on:
   workflow_call:
