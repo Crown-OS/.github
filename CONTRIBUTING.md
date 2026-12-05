@@ -27,25 +27,14 @@ pick it up.
 
 ## Setting up
 
-The [CrownOS source workspace](https://github.com/Crown-OS/crownos) keeps
-components and their dependencies side by side as Git submodules. Follow its
-[development guide](https://github.com/Crown-OS/crownos/blob/main/CONTRIBUTING.md)
-to install the tools on Arch Linux or CachyOS. Then clone the workspace and set
-up the component you want to change.
+Clone the CrownOS source workspace.
 
 ```sh
 git clone https://github.com/Crown-OS/crownos.git
-cd crownos
-just setup crownbar
-just packages
-just doctor
 ```
 
-`just packages` lists the system libraries to install for the cloned
-components. `just doctor` checks the tools. Run `just check` from the
-workspace root to check sibling dependency patches and lockfiles. Make your
-change in the component repository and push your branch to a fork of that
-component.
+Read the [workspace setup guide](https://github.com/Crown-OS/crownos/blob/main/CONTRIBUTING.md)
+to learn how the workspace is organized and how to set up a component.
 
 ## Making a change
 
