@@ -1,13 +1,7 @@
 name: Shell
 
-# Reusable CI for crownos-iso.
-#
-# The profile is currently an unmodified copy of upstream Arch's `releng`, so
-# there is very little CrownOS-authored shell to check yet. This exists so that
-# the moment the profile is branded, the scripts are covered.
-#
-# SC2034 is excluded because profiledef.sh is *sourced* by mkarchiso — its
-# variables are consumed externally, so "appears unused" is always wrong there.
+# Check shell scripts in the caller. The default exclusion covers variables
+# in the ISO's profiledef.sh, which mkarchiso reads when it sources the file.
 
 on:
   workflow_call:

@@ -1,18 +1,12 @@
 name: Android
 
-# Reusable CI for crowncrate-android.
-#
-# Note the JDK split: the project targets JVM 11 (sourceCompatibility,
-# targetCompatibility and jvmTarget are all 11), but AGP 8.13 needs JDK 17 to
-# *run* Gradle. So the runner gets 17 and the build still emits 11 bytecode.
-#
-# There is no ktlint plugin in this project, so no lint task is run here. If one
-# is added, wire it in below.
+# Build a debug APK and run Gradle unit tests for an Android app.
 
 on:
   workflow_call:
     inputs:
       java-version:
+        description: JDK version to run Gradle.
         type: string
         default: '17'
 
@@ -43,6 +37,6 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: crowncrate-debug-apk
+          name: ${{ github.event.repository.name }}-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: warn

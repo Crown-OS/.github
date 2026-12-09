@@ -1,14 +1,8 @@
 # Publish a crate to crates.io on a v* tag.
 #
-# Called alongside release.yml, which builds the binary tarball. This one puts
-# the source on the registry so `cargo install <name>` works.
-#
-# Needs a CARGO_REGISTRY_TOKEN organization secret. Create it at
-# https://crates.io/settings/tokens, scoped to publish-update only.
-#
-# crates.io is append-only: a version can be yanked but never reused, and a
-# name is held forever. `cargo publish --dry-run` runs on every PR via rust.yml
-# so metadata problems surface long before a tag is cut.
+# The caller supplies CARGO_REGISTRY_TOKEN and, for a workspace, lists the
+# crates in dependency order. The job checks versions and runs a dry run
+# before publishing.
 name: Publish
 
 on:
@@ -16,14 +10,12 @@ on:
     inputs:
       packages:
         description: >-
-          Space-separated packages to publish, in dependency order. Required
-          for workspace repos -- `cargo publish --workspace` is nightly-only
-          as of 1.88, so members must be published one at a time. Leave empty
-          for a single-crate repo.
+          Space-separated packages to publish in dependency order. Leave empty
+          for a single-crate repository.
         type: string
         default: ''
       siblings:
-        description: Sibling repos to check out flat (see rust.yml).
+        description: Space-separated sibling repositories to clone beside the caller.
         type: string
         default: ''
       packages_apt:

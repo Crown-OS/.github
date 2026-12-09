@@ -8,36 +8,33 @@ its own `CONTRIBUTING.md`.
 
 - Be kind. Everything here is covered by the [Code of Conduct](CODE_OF_CONDUCT.md).
 - Security problems go through [SECURITY.md](SECURITY.md), never a public issue.
-- Questions go to [Discussions](https://github.com/orgs/Crown-OS/discussions);
-  issues are for bugs and concrete proposals.
+- Use [Discussions](https://github.com/orgs/Crown-OS/discussions) for questions.
+  File bugs and feature requests in the affected component. For installer,
+  live ISO or system release issues, start with
+  [crownos-iso](https://github.com/Crown-OS/crownos-iso/issues).
 - For anything bigger than a small fix, open or comment on an issue first so we
   can agree on the approach before you write code.
 
 ## Finding something to work on
 
-- [`good first issue`](https://github.com/search?q=org%3ACrown-OS+label%3A%22good+first+issue%22+state%3Aopen&type=issues)
-  — scoped, mentored, with an implementation plan from CodeRabbit on the issue.
-- [`help wanted`](https://github.com/search?q=org%3ACrown-OS+label%3A%22help+wanted%22+state%3Aopen&type=issues)
-  — larger tasks maintainers would welcome help with.
+- Look for a [`good first issue`](https://github.com/search?q=org%3ACrown-OS+label%3A%22good+first+issue%22+state%3Aopen&type=issues)
+  if you are new to CrownOS.
+- Find tasks where maintainers welcome help under
+  [`help wanted`](https://github.com/search?q=org%3ACrown-OS+label%3A%22help+wanted%22+state%3Aopen&type=issues).
 
 Comment on the issue to claim it. If you go quiet for two weeks, someone else may
 pick it up.
 
 ## Setting up
 
-CrownOS repositories depend on each other through sibling paths
-(`path = "../crownui"`), so clone them **next to each other**:
+Clone the CrownOS source workspace.
 
 ```sh
-mkdir crownos && cd crownos
-gh repo fork Crown-OS/crownbar --clone        # the repo you are changing
-git clone https://github.com/Crown-OS/crownui  # each sibling it depends on
+git clone https://github.com/Crown-OS/crownos.git
 ```
 
-`cargo build` tells you which sibling is missing. CI builds inside an Arch Linux
-container with the package list in
-[`prepare-workspace`](.github/actions/prepare-workspace/action.yml); installing
-the same packages locally gives you the same environment.
+Read the [workspace setup guide](https://github.com/Crown-OS/crownos/blob/main/CONTRIBUTING.md)
+to learn how the workspace is organized and how to set up a component.
 
 ## Making a change
 
@@ -45,16 +42,18 @@ the same packages locally gives you the same environment.
 2. Keep the PR to **one logical change**. Unrelated cleanups go in their own PR.
 3. Sign off every commit (see [DCO](#developer-certificate-of-origin)):
    `git commit -s`.
-4. Before pushing, run what CI runs:
+4. Use the checks from the component's CI. For a Rust component with a
+   committed lockfile, run these from the component directory.
 
    ```sh
    cargo fmt --check
-   cargo clippy --all-targets
+   cargo build --all-targets --locked
+   cargo clippy --all-targets -- -D warnings
    cargo test --all
    ```
 
-   Your change must not add new clippy warnings. Some repositories still have
-   older warnings that are being cleared.
+   For desktop behavior changes, test each feature in a nested Crownpositor
+   session and record what you checked in the PR.
 
    Optional: run the [CodeRabbit CLI](https://docs.coderabbit.ai/cli) locally
    with `coderabbit review --base main` to catch review comments before the PR.
@@ -82,8 +81,6 @@ Write the description in the imperative mood, start it lowercase, leave off
 the trailing period and keep the whole title under 72 characters. Add `!` for
 breaking changes: `feat(ipc)!: rename the workspace mode request`.
 
-Commits inside your branch can be messy. They are squashed.
-
 ### Changes that span repositories
 
 CI resolves sibling repositories from their `main` branch. If your change needs
@@ -94,17 +91,18 @@ an unmerged change in another repository:
    template. Its CI will fail until the upstream PR merges; that is expected.
 3. Maintainers merge in dependency order and re-run CI.
 
+When a component change is ready to ship in CrownOS, publish a component
+release and pin it in `crownos-iso/components.toml`. The
+[ISO publishing guide](https://github.com/Crown-OS/crownos-iso/blob/main/docs/publishing.md)
+describes how pins reach testing and stable releases.
+
 ## Review
 
-Every pull request gets:
-
-1. **CI**: formatting, build, clippy and tests. Formatting, build and tests must
-   pass. Clippy is advisory for now, but new code should not add warnings.
-2. **CodeRabbit**: an automated review within a few minutes. Address each
-   comment or reply explaining why not. You can talk to it with
-   `@coderabbitai` (for example `@coderabbitai explain this suggestion`).
-   Resolve the threads you have handled.
-3. **A maintainer review**: the merge decision is always a human's.
+- Check the results from the component's CI. The shared Rust workflow treats
+  Clippy as advisory. New code should pass Clippy with `-D warnings`.
+- Address review comments from maintainers and CodeRabbit, where enabled.
+  Resolve the threads you have handled.
+- A maintainer makes the merge decision.
 
 Low-effort or machine-generated PRs that do not engage with the codebase are
 labelled `slop` and closed.
@@ -113,8 +111,7 @@ labelled `slop` and closed.
 
 Rust code follows these conventions, and CodeRabbit checks them:
 
-- No `unwrap()` or `expect()` outside tests and examples. Propagate errors
-  with `?`.
+- Propagate errors with `?`. Avoid `unwrap()` and `expect()`.
 - Library crates define error types with `thiserror`. Binaries use `anyhow`
   with `.context()`.
 - Borrow rather than clone. Take `&str` or `impl Into<String>`, not `String`.
@@ -123,22 +120,20 @@ Rust code follows these conventions, and CodeRabbit checks them:
   numbers, and early returns instead of deep nesting.
 - Use self-explanatory names. If a comment is needed to explain *what* the code
   does, rename or restructure the code instead.
-- Keep modules focused. Shared helpers go in `src/util/<name>.rs`.
+- Keep modules focused and follow the repository's layout.
 - Performance and memory footprint matter. Pre-size collections, prefer
   iterators and use GPU paths where available.
 - Never block inside async code. Use `spawn_blocking` for CPU-heavy work.
 - `cargo fmt` must be clean, and changes must not add clippy warnings.
 
-Repositories may add their own rules in `CLAUDE.md` or `AGENTS.md`. CodeRabbit
-reads those too.
+See the repository's `AGENTS.md` or `CLAUDE.md` for additional rules.
 
 ## Developer Certificate of Origin
 
 By contributing you certify the [Developer Certificate of Origin 1.1](https://developercertificate.org/):
 you wrote the change, or otherwise have the right to submit it under the
-repository's license. Show this by adding a `Signed-off-by` line to every commit. Commits made in the
-GitHub web UI, including accepted CodeRabbit suggestions, are signed off
-automatically:
+repository's license. Use `git commit -s` to add a `Signed-off-by` line to each
+commit.
 
 ```sh
 git commit -s -m "fix(dock): keep the icon highlight after a drag"

@@ -6,9 +6,7 @@
 
 ## Closes
 
-<!-- Closes #<n> | Fixes #<n>. Small, self-explanatory changes may skip this. -->
-
-Closes #
+<!-- Link the issue if one exists. Use "Closes #123" or "Closes Crown-OS/repository#123". -->
 
 ## Summary
 
@@ -16,8 +14,8 @@ Closes #
 
 ## Testing
 
-<!-- CI runs fmt, build, clippy and tests. Describe what CI cannot check:
-     which compositor you ran under, what you did, what you observed. -->
+<!-- List the checks you ran and their results. For desktop changes, include
+     the features you tested in a nested Crownpositor session. -->
 
 ## Cross-repo changes
 
@@ -30,7 +28,5 @@ None
 
 - [ ] The PR title follows Conventional Commits
 - [ ] Every commit is signed off (`git commit -s`, DCO)
-- [ ] `cargo fmt` and `cargo test` pass locally, and no new clippy warnings are added
-- [ ] Tests are added or updated for changed behaviour
-- [ ] Docs are updated if behaviour, config, env vars or keybindings changed
-- [ ] CodeRabbit comments are addressed or answered
+- [ ] The relevant checks pass and the change adds no Clippy warnings
+- [ ] Tests and docs cover any changes that need them

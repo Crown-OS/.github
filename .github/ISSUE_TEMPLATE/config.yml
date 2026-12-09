@@ -6,8 +6,8 @@ contact_links:
 
   - name: Security vulnerabilities
     url: https://github.com/Crown-OS/.github/blob/main/SECURITY.md
-    about: Do not open a public issue. Report privately via a GitHub security advisory.
+    about: Use the private reporting steps in the CrownOS security policy.
 
   - name: Questions and discussion
     url: https://github.com/orgs/Crown-OS/discussions
-    about: For questions rather than defects. You can also file an issue tagged `question`.
+    about: Ask for help with CrownOS or discuss a proposal.
