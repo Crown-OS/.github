@@ -1,129 +1,145 @@
-# Build an Arch package on a v* tag and attach it to a published GitHub release.
-# crownos-iso takes its component tags and checksums from components.toml.
-#
-# Every binary target in the workspace is built, with the features it requires,
-# and packaged into /usr/bin. Runtime
-# dependencies come from `ldd` on those binaries, plus `depends` for libraries
-# that are dlopen'd and so invisible to it (Vulkan, Wayland, xkbcommon).
-#
-# Path dependencies outside the repository (`../crownos-config`, `../vendor`)
-# are cloned flat from Crown-OS by the prepare-workspace action.
-#
-# If the caller passes CROWNOS_ISO_DISPATCH_TOKEN, crownos-iso can open a pull
-# request to pin the package. The token needs access to send that dispatch.
-
+# A component publishes one tag after every requested native package passes.
 name: Arch package
-
 on:
   workflow_call:
     inputs:
       packages:
-        description: Extra pacman packages needed to build, beyond the base set.
+        description: Extra pacman packages needed during the build.
         type: string
         default: ''
       depends:
-        description: Runtime packages ldd cannot see because they are dlopen'd.
+        description: Runtime dependencies that ldd cannot see in generated packages.
         type: string
         default: wayland libxkbcommon vulkan-icd-loader
       aliases:
-        description: >-
-          Space-separated dir=repository pairs for siblings whose directory
-          differs from their repository name.
+        description: Space-separated directory=repository pairs for sibling checkouts.
         type: string
         default: llts-protocol=lls-protocol
+      toolchain:
+        description: Default Rust toolchain for the build user.
+        type: string
+        default: 1.100.0
+      custom-pkgbuild:
+        description: Space-separated PKGBUILD directories instead of the generated package.
+        type: string
+        default: ''
+      extra-pkgbuild:
+        description: Additional PKGBUILD directories that retain their upstream versions.
+        type: string
+        default: ''
+      package-names:
+        description: Required package names on each architecture. Defaults to the repository name.
+        type: string
+        default: ''
+      upstream-names:
+        description: Names of extra packages that retain upstream versions.
+        type: string
+        default: ''
+      test-script:
+        description: Bash test script relative to the checkout, run after package verification.
+        type: string
+        default: ''
     secrets:
       CROWNOS_ISO_DISPATCH_TOKEN:
         description: May create repository dispatches on Crown-OS/crownos-iso.
         required: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  package:
-    name: build and publish
+  plan:
     runs-on: ubuntu-latest
-    container: archlinux:latest
-    defaults:
-      run:
-        shell: bash
-    env:
-      REPOSITORY: ${{ github.event.repository.name }}
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - id: targets
+        uses: Crown-OS/.github/.github/actions/native-release@main
+        with:
+          phase: plan
+          arm-image: ${{ vars.CROWNOS_ARM64_BUILD_IMAGE }}
+
+  package:
+    name: build and verify ${{ matrix.arch }}
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ${{ matrix.image }}
     steps:
       - uses: Crown-OS/.github/.github/actions/prepare-workspace@main
         with:
           packages: ${{ inputs.packages }}
           aliases: ${{ inputs.aliases }}
+          toolchain: ${{ inputs.toolchain }}
+          build-user: builder
+      - uses: Crown-OS/.github/.github/actions/native-release@main
+        with:
+          phase: arch
+          arch: ${{ matrix.arch }}
+          depends: ${{ inputs.depends }}
+          custom-pkgbuild: ${{ inputs.custom-pkgbuild }}
+          extra-pkgbuild: ${{ inputs.extra-pkgbuild }}
+          package-names: ${{ inputs.package-names }}
+          upstream-names: ${{ inputs.upstream-names }}
+          test-script: ${{ inputs.test-script }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-arch-${{ matrix.arch }}
+          path: out/*
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
 
-      - name: Build
-        working-directory: ${{ github.event.repository.name }}
-        run: |
-          locked=()
-          [ -f Cargo.lock ] && locked=(--locked)
-          features=$(cargo metadata --no-deps --format-version 1 | jq -r '
-            .packages[] | .name as $package | .targets[] | select(.kind | index("bin"))
-            | (.["required-features"] // [])[] | "\($package)/\(.)"' | sort -u | paste -sd, -)
-          cargo build --release --workspace --bins ${features:+--features "$features"} "${locked[@]}"
-
-      - name: Write PKGBUILD
-        working-directory: ${{ github.event.repository.name }}
-        env:
-          EXTRA_DEPENDS: ${{ inputs.depends }}
-        run: |
-          metadata=$(cargo metadata --no-deps --format-version 1)
-          target_dir=$(jq -r .target_directory <<<"$metadata")
-          mapfile -t binaries < <(jq -r --arg dir "$target_dir/release" \
-            '.packages[].targets[] | select(.kind | index("bin")) | "\($dir)/\(.name)"' <<<"$metadata" | sort -u)
-          [ ${#binaries[@]} -gt 0 ] || { echo "::error::no binary targets to package"; exit 1; }
-
-          description=$(jq -r '[.packages[].description | select(.)][0] // ""' <<<"$metadata")
-          license=$(jq -r '[.packages[].license | select(.)][0] // "custom"' <<<"$metadata")
-          mapfile -t depends < <({
-            ldd "${binaries[@]}" | awk '$2 == "=>" && $3 ~ /^\// { print $3 }' | xargs -r pacman -Qqo
-            tr ' ' '\n' <<<"$EXTRA_DEPENDS"
-          } | sort -u | awk NF)
-
-          version=${GITHUB_REF_NAME#v}
-          mkdir -p ../pkgbuild
-          {
-            echo "pkgname=$REPOSITORY"
-            echo "pkgver=${version//-/_}"
-            echo "pkgrel=1"
-            echo "pkgdesc=$(printf '%q' "$description")"
-            echo "arch=(x86_64)"
-            echo "license=($(printf '%q' "$license"))"
-            echo "depends=(${depends[*]})"
-            echo "options=(!debug)"
-            echo "package() {"
-            echo "  install -Dm755 -t \"\$pkgdir/usr/bin\" ${binaries[*]@Q}"
-            echo "}"
-          } > ../pkgbuild/PKGBUILD
-          cat ../pkgbuild/PKGBUILD
-
-      - name: Package
-        run: |
-          useradd --create-home builder
-          chown -R builder pkgbuild
-          cd pkgbuild && runuser -u builder -- makepkg --nodeps --noconfirm
-
-      - name: Publish release
+  publish:
+    needs: [plan, package]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-arch-*
+          path: artifacts
+      - uses: Crown-OS/.github/.github/actions/native-release@main
+        with:
+          phase: collect-arch
+          matrix: ${{ needs.plan.outputs.matrix }}
+          package-names: ${{ inputs.package-names }}
+          upstream-names: ${{ inputs.upstream-names }}
+      - name: Publish the verified packages and checksums
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
-          gh release upload "$GITHUB_REF_NAME" pkgbuild/*.pkg.tar.zst --repo "$GITHUB_REPOSITORY" --clobber
+          if existing=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); then
+            while IFS= read -r asset; do
+              case $asset in
+                *.pkg.tar.zst|siblings.lock)
+                  if [[ ! -f dist/"$asset" ]]; then
+                    echo "::error::An old package or sibling lock would remain on this tag. Use a new tag."
+                    exit 1
+                  fi
+                  ;;
+              esac
+            done <<< "$existing"
+            gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          fi
 
   notify-iso:
-    name: request an ISO package pin
-    needs: package
+    name: request one ISO pin for the complete release
+    needs: publish
     runs-on: ubuntu-latest
     steps:
       - env:
           GH_TOKEN: ${{ secrets.CROWNOS_ISO_DISPATCH_TOKEN }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            echo "::notice::CROWNOS_ISO_DISPATCH_TOKEN is not set; pin this release in crownos-iso/components.toml."
+            echo "::notice::CROWNOS_ISO_DISPATCH_TOKEN is absent. Pin the release in crownos-iso/components.toml."
             exit 0
           fi
           gh api repos/Crown-OS/crownos-iso/dispatches \

@@ -30,6 +30,11 @@ jobs:
           sys.exit(1 if bad else 0)
           PY
 
+      - name: Check native release scripts and synthetic artifacts
+        run: |
+          shellcheck .github/actions/native-release/*.sh
+          python3 -B tests/native_release.py -v
+
       - name: actionlint
         uses: raven-actions/actionlint@v2
         with:
