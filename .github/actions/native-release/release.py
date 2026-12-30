@@ -77,7 +77,7 @@ def inspect_package(path, arch):
 
 def inspect_binary(path, arch):
     binary = os.environ["BINARY"]
-    tag = os.environ["GITHUB_REF_NAME"]
+    tag = os.environ["GITHUB_REF_NAME"].replace("/", "-")
     base = f"{binary}-{tag}-{arch}-unknown-linux-gnu"
     require(path.name == f"{base}.tar.gz", "Unexpected binary tarball name")
     found = False
@@ -109,6 +109,9 @@ def verify(directory, kind, arch, receiving):
         for line in lock.decode().splitlines():
             require(re.fullmatch(r"[\w.-]+ Crown-OS/[\w.-]+ [0-9a-f]{40}", line), "Bad siblings.lock")
         names = (os.getenv("PACKAGE_NAMES") or os.environ["REPOSITORY"]).split()
+        upstream = set(os.getenv("UPSTREAM_NAMES", "").split())
+        require(upstream < set(names) and os.environ["REPOSITORY"] not in upstream,
+                "Upstream names must be declared extras, separate from the component")
         inspect = inspect_package
         suffix = ".pkg.tar.zst"
     else:
@@ -119,7 +122,7 @@ def verify(directory, kind, arch, receiving):
     for asset in sorted(directory.glob("*" + suffix)):
         name, version = inspect(asset, arch)
         require(name not in versions, f"More than one {arch} package for {name}")
-        if kind == "arch" and name == os.environ["REPOSITORY"] and os.environ["GITHUB_REF_TYPE"] == "tag":
+        if kind == "arch" and name not in upstream and os.environ["GITHUB_REF_TYPE"] == "tag":
             tag = os.environ["GITHUB_REF_NAME"].removeprefix("v").replace("-", "_")
             require(version.rsplit("-", 1)[0] == tag, "Package version does not match the tag")
         versions[name] = version

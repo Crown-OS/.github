@@ -31,6 +31,10 @@ on:
         description: Required package names on each architecture. Defaults to the repository name.
         type: string
         default: ''
+      upstream-names:
+        description: Names of extra packages that retain upstream versions.
+        type: string
+        default: ''
       test-script:
         description: Bash test script relative to the checkout, run after package verification.
         type: string
@@ -79,6 +83,7 @@ jobs:
           custom-pkgbuild: ${{ inputs.custom-pkgbuild }}
           extra-pkgbuild: ${{ inputs.extra-pkgbuild }}
           package-names: ${{ inputs.package-names }}
+          upstream-names: ${{ inputs.upstream-names }}
           test-script: ${{ inputs.test-script }}
       - uses: actions/upload-artifact@v4
         with:
@@ -104,6 +109,7 @@ jobs:
           phase: collect-arch
           matrix: ${{ needs.plan.outputs.matrix }}
           package-names: ${{ inputs.package-names }}
+          upstream-names: ${{ inputs.upstream-names }}
       - name: Publish the verified packages and checksums
         env:
           GH_TOKEN: ${{ github.token }}

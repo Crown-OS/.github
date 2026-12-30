@@ -84,6 +84,7 @@ class NativeRelease(unittest.TestCase):
 
     def test_two_packages_two_architectures_and_one_lock(self):
         os.environ["PACKAGE_NAMES"] = "component snapd"
+        os.environ["UPSTREAM_NAMES"] = "snapd"
         for arch in release.MACHINES:
             directory = self.directory(arch)
             package(directory, arch)
@@ -95,6 +96,18 @@ class NativeRelease(unittest.TestCase):
         self.assertEqual((self.output / "siblings.lock").read_bytes(), LOCK)
         checksums = sorted(p.name for p in self.output.glob("*.sha256"))
         subprocess.run(["sha256sum", "--quiet", "-c", *checksums], cwd=self.output, check=True)
+
+    def test_split_packages_must_match_the_tag(self):
+        os.environ["PACKAGE_NAMES"] = "component setup"
+        directory = self.directory("x86_64")
+        package(directory, "x86_64")
+        package(directory, "x86_64", "setup", "1.3-1")
+        with self.assertRaisesRegex(ValueError, "does not match the tag"):
+            release.verify(directory, "arch", "x86_64", False)
+        for invalid in ["component", "missing", "setup component"]:
+            os.environ["UPSTREAM_NAMES"] = invalid
+            with self.assertRaisesRegex(ValueError, "Upstream names"):
+                release.verify(directory, "arch", "x86_64", False)
 
     def test_mixed_elf_and_mislabeled_packages_fail(self):
         directory = self.directory("aarch64")
@@ -176,10 +189,21 @@ class NativeRelease(unittest.TestCase):
         self.assertIn("pkgver=1.2", recipe)
         self.assertIn("glibc polkit", recipe)
         self.assertIn("/build/target/release/app", recipe)
-        self.assertEqual((out / "snapd").read_text(), "pkgver=2.78\n")
+        self.assertEqual((out / "snapd").read_text(), "pkgver=2.78\n\noptions+=(!debug)\n")
+        (caller / "PKGBUILD").write_text("pkgver=0\noptions=(!strip)\n")
+        env.update(CUSTOM_PKGBUILD=".", EXTRA_PKGBUILD="")
+        subprocess.run(["bash", ACTION / "package.sh", "arch"], env=env, check=True)
+        self.assertEqual((out / "component").read_text(),
+                         "pkgver=1.2\noptions=(!strip)\n\noptions+=(!debug)\n")
         env.update(CUSTOM_PKGBUILD="packaging/snapd", EXTRA_PKGBUILD="")
         subprocess.run(["bash", ACTION / "package.sh", "arch"], env=env, check=True)
-        self.assertEqual((out / "snapd").read_text(), "pkgver=1.2\n")
+        self.assertTrue((out / "snapd").read_text().startswith("pkgver=1.2\n"))
+        (caller / "target/release").mkdir(parents=True)
+        (caller / "target/release/program").write_bytes(elf("aarch64"))
+        env.update(GITHUB_REF_TYPE="branch", GITHUB_REF_NAME="fix/short-description")
+        subprocess.run(["bash", ACTION / "package.sh", "binary"], env=env, check=True)
+        with patch.dict(os.environ, env):
+            release.inspect_binary(out / "program-fix-short-description-aarch64-unknown-linux-gnu.tar.gz", "aarch64")
 
     def test_upload_and_dispatch_once_and_reject_stale_tag(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/arch-package.yml").read_text())

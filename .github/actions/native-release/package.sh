@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$GITHUB_WORKSPACE/$REPOSITORY"
+cd -P "$GITHUB_WORKSPACE/$REPOSITORY"
 target="$TARGET_ARCH-unknown-linux-gnu"
 [[ $(rustc -vV | sed -n 's/^host: //p') == "$target" ]] ||
     { echo "::error::The Rust host must be $target"; exit 1; }
@@ -18,9 +18,10 @@ locked=()
 if [[ -f Cargo.lock ]]; then locked=(--locked); fi
 
 if [[ $1 == binary ]]; then
-    [[ $BINARY =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ && $GITHUB_REF_NAME =~ ^[a-zA-Z0-9][a-zA-Z0-9.+_-]*$ ]]
+    ref=${GITHUB_REF_NAME//\//-}
+    [[ $BINARY =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ && $ref =~ ^[a-zA-Z0-9][a-zA-Z0-9.+_-]*$ ]]
     cargo build --release --bin "$BINARY" "${locked[@]}"
-    name="$BINARY-$GITHUB_REF_NAME-$target"
+    name="$BINARY-$ref-$target"
     directory=$(mktemp -d)
     install -Dm755 "target/release/$BINARY" "$directory/$name/$BINARY"
     for file in README.md LICENSE; do
@@ -69,7 +70,7 @@ generated_package() {
 build_directory() {
     local directory
     directory=$(realpath -e -- "$1")
-    [[ $directory == "$PWD/"* && -f $directory/PKGBUILD && ! -L $directory/PKGBUILD ]] ||
+    [[ ( $directory == "$PWD" || $directory == "$PWD/"* ) && -f $directory/PKGBUILD && ! -L $directory/PKGBUILD ]] ||
         { echo "::error::Expected a PKGBUILD inside the caller checkout"; exit 1; }
     (
         cd "$directory"
@@ -79,6 +80,8 @@ build_directory() {
         elif [[ $2 == upstream ]]; then
             export GOFLAGS=-buildvcs=false
         fi
+        # Keep makepkg from adding a debug package to the declared release set.
+        printf '\noptions+=(!debug)\n' >> PKGBUILD
         makepkg --nodeps --noconfirm
     )
 }

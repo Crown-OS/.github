@@ -107,6 +107,7 @@ jobs:
 | `custom-pkgbuild` | Supply a space-separated list of directories relative to the checkout. Each must contain a `PKGBUILD`. These recipes replace the generated recipe. A tag build sets `pkgver` from the tag, removes the leading `v` and converts hyphens to underscores. |
 | `extra-pkgbuild` | Build additional recipes such as `packaging/snapd` at their upstream versions. Include the extra build dependencies in `packages`. |
 | `package-names` | Supply the complete set of output package names, including any split packages. The default is the caller's repository name. |
+| `upstream-names` | List the names built by `extra-pkgbuild` that keep their upstream version, for example `snapd`. Include them in `package-names` too. Every other package must match the release tag. |
 | `test-script` | Optionally run a checked-in Bash script as root in the disposable build container after package verification. It starts in the caller checkout. `TARGET_ARCH` contains `x86_64` or `aarch64`. `CROWNOS_PACKAGE_DIR` is the absolute output path. |
 
 A manual branch run builds artifacts for inspection. Only tags can publish. The Arch workflow uploads all verified `.pkg.tar.zst` files, one `.sha256` file per package and a single `siblings.lock` if siblings were cloned. The lock records directory, repository and exact commit. A tag with obsolete packages or an obsolete sibling lock requires a fresh tag.

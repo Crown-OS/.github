@@ -16,6 +16,8 @@ inputs:
     description: Additional runtime dependencies for generated Arch packages.
   package-names:
     description: Exact space-separated package names, defaulting to the caller repository.
+  upstream-names:
+    description: Extra packages that retain upstream versions.
   custom-pkgbuild:
     description: Space-separated PKGBUILD directories to build at the release version.
   extra-pkgbuild:
@@ -39,6 +41,7 @@ runs:
         BINARY: ${{ inputs.binary }}
         EXTRA_DEPENDS: ${{ inputs.depends }}
         PACKAGE_NAMES: ${{ inputs.package-names }}
+        UPSTREAM_NAMES: ${{ inputs.upstream-names }}
         CUSTOM_PKGBUILD: ${{ inputs.custom-pkgbuild }}
         EXTRA_PKGBUILD: ${{ inputs.extra-pkgbuild }}
         TEST_SCRIPT: ${{ inputs.test-script }}
