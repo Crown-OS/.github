@@ -1,8 +1,5 @@
-# Build a Linux binary from a v* tag and attach a tarball and checksum to a
-# draft release. Use arch-package.yml for components that need sibling
-# checkouts and ship as Arch packages.
+# Standalone Linux binaries use Ubuntu. Arch components use arch-package.yml.
 name: Release
-
 on:
   workflow_call:
     inputs:
@@ -16,20 +13,37 @@ on:
         default: ''
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    name: build and attach
+  plan:
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
     steps:
-      - name: Check out ${{ github.event.repository.name }}
-        uses: actions/checkout@v4
+      - id: targets
+        uses: Crown-OS/.github/.github/actions/native-release@main
+        with:
+          phase: plan
+          arm-image: ${{ vars.CROWNOS_ARM64_BUILD_IMAGE }}
+
+  build:
+    name: build and verify ${{ matrix.target }}
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
         with:
           path: ${{ github.event.repository.name }}
-
+          persist-credentials: false
       - name: Install native dependencies
+        env:
+          PACKAGES: ${{ inputs.packages }}
         run: |
+          read -ra extra <<< "${PACKAGES//$'\n'/ }"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential pkg-config \
@@ -37,37 +51,47 @@ jobs:
             libvulkan-dev mesa-common-dev libegl1-mesa-dev libgbm-dev \
             libfontconfig-dev libfreetype-dev \
             libdbus-1-dev libbluetooth-dev \
-            libxcb1-dev libx11-dev \
-            ${{ inputs.packages }}
-
+            libxcb1-dev libx11-dev "${extra[@]}"
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.0
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ${{ github.event.repository.name }}
+          key: ${{ matrix.target }}
+      - uses: Crown-OS/.github/.github/actions/native-release@main
+        with:
+          phase: binary
+          arch: ${{ matrix.arch }}
+          binary: ${{ inputs.binary }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-binary-${{ matrix.arch }}
+          path: out/*
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
 
-      - name: Build release
-        working-directory: ${{ github.event.repository.name }}
-        run: cargo build --release --bin ${{ inputs.binary }}
-
-      - name: Package
-        working-directory: ${{ github.event.repository.name }}
-        run: |
-          name="${{ inputs.binary }}-${GITHUB_REF_NAME}-x86_64-unknown-linux-gnu"
-          mkdir -p "dist/$name"
-          cp "target/release/${{ inputs.binary }}" "dist/$name/"
-          [ -f README.md ] && cp README.md "dist/$name/"
-          [ -f LICENSE ] && cp LICENSE "dist/$name/"
-          tar -C dist -czf "dist/$name.tar.gz" "$name"
-          sha256sum "dist/$name.tar.gz" > "dist/$name.tar.gz.sha256"
-          ls -la dist
-
-      - name: Attach to the release
+  release:
+    needs: [plan, build]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-binary-*
+          path: artifacts
+      - uses: Crown-OS/.github/.github/actions/native-release@main
+        with:
+          phase: collect-binary
+          matrix: ${{ needs.plan.outputs.matrix }}
+          binary: ${{ inputs.binary }}
+      - name: Attach all native tarballs to one draft
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            ${{ github.event.repository.name }}/dist/*.tar.gz
-            ${{ github.event.repository.name }}/dist/*.sha256
+          files: dist/*
+          fail_on_unmatched_files: true
           generate_release_notes: true
           draft: true

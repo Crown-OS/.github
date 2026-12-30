@@ -1,0 +1,52 @@
+name: Native Linux release
+description: Plan native builds and verify each architecture before a single publication.
+inputs:
+  phase:
+    description: plan, arch, binary, collect-arch or collect-binary.
+    required: true
+  arm-image:
+    description: Optional Arch Linux ARM image pinned by digest.
+  arch:
+    description: Expected native architecture from the approved matrix.
+  matrix:
+    description: Matrix selected by the plan job.
+  binary:
+    description: Cargo binary for an Ubuntu tarball.
+  depends:
+    description: Additional runtime dependencies for generated Arch packages.
+  package-names:
+    description: Exact space-separated package names, defaulting to the caller repository.
+  custom-pkgbuild:
+    description: Space-separated PKGBUILD directories to build at the release version.
+  extra-pkgbuild:
+    description: Additional PKGBUILD directories that retain their upstream versions.
+  test-script:
+    description: Optional Bash test script relative to the caller checkout.
+outputs:
+  matrix:
+    description: Native Linux runners, container images and target triples.
+    value: ${{ steps.native.outputs.matrix }}
+runs:
+  using: composite
+  steps:
+    - id: native
+      shell: bash
+      env:
+        PHASE: ${{ inputs.phase }}
+        ARM_IMAGE: ${{ inputs.arm-image }}
+        TARGET_ARCH: ${{ inputs.arch }}
+        RELEASE_MATRIX: ${{ inputs.matrix }}
+        BINARY: ${{ inputs.binary }}
+        EXTRA_DEPENDS: ${{ inputs.depends }}
+        PACKAGE_NAMES: ${{ inputs.package-names }}
+        CUSTOM_PKGBUILD: ${{ inputs.custom-pkgbuild }}
+        EXTRA_PKGBUILD: ${{ inputs.extra-pkgbuild }}
+        TEST_SCRIPT: ${{ inputs.test-script }}
+        REPOSITORY: ${{ github.event.repository.name }}
+      run: |
+        cd "$GITHUB_WORKSPACE" || exit
+        case "$PHASE" in
+          arch|binary) bash "$GITHUB_ACTION_PATH/build.sh" "$PHASE" ;;
+          plan|collect-arch|collect-binary) python3 -B "$GITHUB_ACTION_PATH/release.py" "$PHASE" ;;
+          *) echo "::error::Unknown release phase"; exit 1 ;;
+        esac

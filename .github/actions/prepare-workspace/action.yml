@@ -17,6 +17,9 @@ inputs:
       Space-separated dir=repository pairs for siblings whose directory differs
       from their repository name.
     default: llts-protocol=lls-protocol
+  build-user:
+    description: Select builder for an unprivileged package build, or the default CI user.
+    default: ''
   toolchain:
     description: Default Rust toolchain. A repo's rust-toolchain.toml still wins.
     default: 1.100.0
@@ -26,18 +29,35 @@ runs:
   steps:
     - name: Install toolchain
       shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        TOOLCHAIN: ${{ inputs.toolchain }}
+        BUILD_USER: ${{ inputs.build-user }}
       run: |
+        read -ra extra <<< "${PACKAGES//$'\n'/ }"
+        if [[ $BUILD_USER == builder ]]; then
+          extra+=(python binutils zstd libarchive)
+        else
+          extra+=(github-cli)
+        fi
         pacman -Syu --noconfirm --needed \
-          base-devel rustup clang cmake git github-cli jq unzip \
+          base-devel rustup clang cmake git jq unzip \
           wayland wayland-protocols libxkbcommon vulkan-icd-loader vulkan-headers mesa \
           fontconfig freetype2 inter-font ttf-dejavu dbus bluez-libs libxcb libx11 systemd-libs \
-          ${{ inputs.packages }}
-        rustup default ${{ inputs.toolchain }}
-        rustup component add rustfmt clippy
+          "${extra[@]}"
+        if [[ $BUILD_USER == builder ]]; then
+          id -u builder >/dev/null 2>&1 || useradd --create-home builder
+          test "$(id -u builder)" -ne 0
+          runuser -u builder -- rustup default "$TOOLCHAIN"
+        else
+          rustup default "$TOOLCHAIN"
+          rustup component add rustfmt clippy
+        fi
 
     - uses: actions/checkout@v7
       with:
         path: ${{ github.event.repository.name }}
+        persist-credentials: false
 
     - name: Check out sibling repositories
       shell: bash
